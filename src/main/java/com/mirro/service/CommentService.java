@@ -55,6 +55,9 @@ public class CommentService {
     @Transactional
     public CommentResponse createComment(UUID boardId, CreateCommentRequest request, BoardPrincipal principal) {
         requireBoardAccess(boardId, principal);
+        if (!principal.role().canComment()) {
+            throw new AccessDeniedException("Role " + principal.role().getValue() + " cannot comment");
+        }
         if (request == null || request.body() == null || request.body().isBlank()) {
             throw new IllegalArgumentException("body is required");
         }

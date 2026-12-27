@@ -8,6 +8,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.stereotype.Component;
@@ -16,8 +17,8 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
 
 /**
  * Validates JWT query param (?token=...) against the requested /ws/boards/{board_id} path.
- * Auth failures are recorded in session attributes and immediately closed with WebSocket
- * policy-violation code 1008 in BoardWsHandler.afterConnectionEstablished.
+ * Rejects invalid, missing, or wrong-board handshakes before the HTTP 101 upgrade so the
+ * client never receives an open WebSocket.
  */
 @Component
 public class BoardWsHandshakeInterceptor implements HandshakeInterceptor {
@@ -44,29 +45,29 @@ public class BoardWsHandshakeInterceptor implements HandshakeInterceptor {
         URI uri = request.getURI();
         UUID boardId = extractBoardId(uri.getPath());
         if (boardId == null) {
-            attributes.put(ATTR_AUTH_ERROR, "Invalid board_id path");
-            return true;
+            response.setStatusCode(HttpStatus.BAD_REQUEST);
+            return false;
         }
         attributes.put(ATTR_BOARD_ID, boardId);
 
         String token = extractQueryParam(uri.getRawQuery(), "token");
         if (token == null || token.isBlank()) {
-            attributes.put(ATTR_AUTH_ERROR, "Missing token query parameter");
-            return true;
+            response.setStatusCode(HttpStatus.UNAUTHORIZED);
+            return false;
         }
 
         try {
             BoardPrincipal principal = jwtService.parseToken(token);
             if (!boardId.equals(principal.boardId())) {
-                attributes.put(ATTR_AUTH_ERROR, "Token board_id does not match requested board");
-                return true;
+                response.setStatusCode(HttpStatus.FORBIDDEN);
+                return false;
             }
             attributes.put(ATTR_PRINCIPAL, principal);
+            return true;
         } catch (JwtException | IllegalArgumentException ex) {
-            attributes.put(ATTR_AUTH_ERROR, "Invalid or expired token");
+            response.setStatusCode(HttpStatus.UNAUTHORIZED);
+            return false;
         }
-
-        return true;
     }
 
     @Override

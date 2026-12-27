@@ -24,6 +24,10 @@ public enum BoardRole {
         return this == OWNER || this == EDITOR;
     }
 
+    public boolean canComment() {
+        return this == OWNER || this == EDITOR || this == COMMENTER;
+    }
+
     @JsonCreator
     public static BoardRole fromValue(String raw) {
         if (raw == null) {
