@@ -43,6 +43,9 @@ public class BoardObjectEntity {
     @Column(name = "version", nullable = false)
     private long version;
 
+    @Column(name = "ai_batch_id")
+    private UUID aiBatchId;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -140,6 +143,14 @@ public class BoardObjectEntity {
 
     public void setVersion(long version) {
         this.version = version;
+    }
+
+    public UUID getAiBatchId() {
+        return aiBatchId;
+    }
+
+    public void setAiBatchId(UUID aiBatchId) {
+        this.aiBatchId = aiBatchId;
     }
 
     public Instant getCreatedAt() {

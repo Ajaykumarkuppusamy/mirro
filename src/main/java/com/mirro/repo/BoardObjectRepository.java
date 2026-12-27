@@ -10,5 +10,7 @@ public interface BoardObjectRepository extends JpaRepository<BoardObjectEntity, 
 
     List<BoardObjectEntity> findByBoardIdOrderByCreatedAtAsc(UUID boardId);
 
+    List<BoardObjectEntity> findByBoardIdAndVersionGreaterThanOrderByCreatedAtAsc(UUID boardId, long version);
+
     Optional<BoardObjectEntity> findByIdAndBoardId(UUID id, UUID boardId);
 }
