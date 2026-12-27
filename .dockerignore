@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+!.env.example
+target
+frontend/node_modules
+src/main/resources/static
+*.log
+.DS_Store
+Thumbs.db

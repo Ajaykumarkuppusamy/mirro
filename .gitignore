@@ -1,0 +1,23 @@
+# Environment files & secrets
+.env
+.env.*
+!.env.example
+
+# Build outputs
+target/
+src/main/resources/static/
+
+# Frontend dependencies
+frontend/node_modules/
+
+# Logs
+*.log
+
+# IDE / Editor
+.idea/
+.vscode/
+*.iml
+
+# OS files
+.DS_Store
+Thumbs.db
