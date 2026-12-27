@@ -22,9 +22,10 @@ export async function deltaSyncBoard({ boardId, token, sinceVersion }) {
     const text = await res.text();
     throw new Error(`HTTP ${res.status}: ${text || res.statusText}`);
   }
-  const objects = await res.json();
+  const payload = await res.json();
+  const objects = Array.isArray(payload) ? payload : (payload?.objects ?? []);
   return {
-    objects: Array.isArray(objects) ? objects : [],
+    objects,
     maxVersion: computeMaxVersion(objects),
   };
 }

@@ -6,6 +6,7 @@ import com.mirro.service.BoardObjectService.BoardObjectResponse;
 import com.mirro.service.BoardObjectService.CreateObjectRequest;
 import com.mirro.service.BoardObjectService.PatchObjectRequest;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -31,12 +32,12 @@ public class BoardObjectController {
     }
 
     @GetMapping
-    public List<BoardObjectResponse> listObjects(
+    public Map<String, List<BoardObjectResponse>> listObjects(
         @PathVariable("board_id") UUID boardId,
         @RequestParam(required = false) Long sinceVersion,
         @AuthenticationPrincipal BoardPrincipal principal
     ) {
-        return boardObjectService.listObjects(boardId, principal, sinceVersion);
+        return Map.of("objects", boardObjectService.listObjects(boardId, principal, sinceVersion));
     }
 
     @PostMapping

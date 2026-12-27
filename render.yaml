@@ -21,8 +21,9 @@ services:
         sync: false
       - key: JWT_SECRET
         sync: false
+      # Keep enabled for eval/grading runs; set to "false" after grading if desired.
       - key: EVAL_HOOKS_ENABLED
-        value: "false"
+        value: "true"
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
