@@ -271,9 +271,9 @@ public class BoardObjectService {
                     summaries.add("Updated text on " + objId);
                 }
                 case "cluster" -> {
-                    List<UUID> ids = parseUuidList(args.get("object_ids"));
-                    double originX = asDouble(args.get("x")) != null ? asDouble(args.get("x")) : 100.0;
-                    double originY = asDouble(args.get("y")) != null ? asDouble(args.get("y")) : 100.0;
+                    List<UUID> ids = new ArrayList<>(new LinkedHashSet<>(parseUuidList(args.get("object_ids"))));
+                    double originX = requireFiniteOrDefault("x", asDouble(args.get("x")), 100.0);
+                    double originY = requireFiniteOrDefault("y", asDouble(args.get("y")), 100.0);
                     String label = asString(args.get("label"), "Cluster");
                     int cols = Math.max(1, (int) Math.ceil(Math.sqrt(Math.max(1, ids.size()))));
                     double cellW = 200.0;

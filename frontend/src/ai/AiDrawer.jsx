@@ -1,5 +1,33 @@
 import { useState } from 'react';
 
+const TOOL_PRESETS = [
+  {
+    tool: 'create_object',
+    label: 'Create',
+    prompt: 'Create 2 sticky notes and 1 rect on the board for a quick sprint retro brainstorm.',
+  },
+  {
+    tool: 'move_object',
+    label: 'Move',
+    prompt: 'Move the first existing object on the board to coordinates x=420, y=260 using move_object.',
+  },
+  {
+    tool: 'update_text',
+    label: 'Update text',
+    prompt: 'Update the text of the first existing sticky or shape to "Updated by AI Facilitator" using update_text.',
+  },
+  {
+    tool: 'cluster',
+    label: 'Cluster',
+    prompt: 'Cluster all existing non-frame objects into a labeled frame called "AI Cluster" using the cluster tool.',
+  },
+  {
+    tool: 'summarize',
+    label: 'Summarize',
+    prompt: 'Summarize all current objects on the board into one concise sticky note using the summarize tool.',
+  },
+];
+
 export default function AiDrawer({ boardId, token, onClose, onBatchApplied, onBatchReverted }) {
   const [prompt, setPrompt] = useState('');
   const [planning, setPlanning] = useState(false);
@@ -10,9 +38,9 @@ export default function AiDrawer({ boardId, token, onClose, onBatchApplied, onBa
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const handlePlan = async (e) => {
-    e.preventDefault();
-    if (!prompt.trim()) return;
+  const runPlan = async (promptText) => {
+    const trimmed = promptText.trim();
+    if (!trimmed) return;
     setPlanning(true);
     setError('');
     setNotice('');
@@ -24,7 +52,7 @@ export default function AiDrawer({ boardId, token, onClose, onBatchApplied, onBa
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },
-        body: JSON.stringify({ prompt: prompt.trim() }),
+        body: JSON.stringify({ prompt: trimmed }),
       });
       if (!res.ok) {
         const text = await res.text();
@@ -40,6 +68,16 @@ export default function AiDrawer({ boardId, token, onClose, onBatchApplied, onBa
     } finally {
       setPlanning(false);
     }
+  };
+
+  const handlePlan = async (e) => {
+    e.preventDefault();
+    await runPlan(prompt);
+  };
+
+  const handlePreset = async (preset) => {
+    setPrompt(preset.prompt);
+    await runPlan(preset.prompt);
   };
 
   const handleApply = async () => {
@@ -151,6 +189,35 @@ export default function AiDrawer({ boardId, token, onClose, onBatchApplied, onBa
       </div>
 
       <div style={{ padding: '0.85rem', overflowY: 'auto', flex: 1, display: 'grid', gap: '0.9rem', alignContent: 'start' }}>
+        <div style={{ display: 'grid', gap: '0.35rem' }}>
+          <div style={{ fontSize: '0.72rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+            Quick tool presets (dry-run)
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
+            {TOOL_PRESETS.map((preset) => (
+              <button
+                key={preset.tool}
+                type="button"
+                disabled={planning || applying || undoing}
+                onClick={() => handlePreset(preset)}
+                title={preset.prompt}
+                style={{
+                  padding: '0.24rem 0.5rem',
+                  borderRadius: '6px',
+                  border: '1px solid #ddd6fe',
+                  background: '#f5f3ff',
+                  color: '#5b21b6',
+                  fontSize: '0.74rem',
+                  fontWeight: 600,
+                  cursor: planning ? 'wait' : 'pointer',
+                }}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <form onSubmit={handlePlan} style={{ display: 'grid', gap: '0.5rem' }}>
           <textarea
             rows={3}
