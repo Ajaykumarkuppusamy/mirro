@@ -48,6 +48,10 @@ export function createBoardSocket({
         case 'object.created':
         case 'object.updated':
         case 'object.deleted':
+        case 'board.batch_updated':
+        case 'board.batch_applied':
+        case 'board.batch_reverted':
+        case 'comment.created':
           onMutation?.(msg);
           break;
         case 'presence.snapshot':

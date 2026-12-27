@@ -299,6 +299,39 @@ function drawSelection(ctx, obj, zoom, showHandles) {
   ctx.restore();
 }
 
+function drawCommentBadge(ctx, obj, count, zoom) {
+  if (!count || count <= 0) return;
+  const invZoom = 1 / Math.max(zoom, 0.35);
+  let bx;
+  let by;
+  if (obj.type === 'connector') {
+    bx = obj.x + obj.w / 2;
+    by = obj.y + obj.h / 2 - 14 * invZoom;
+  } else {
+    const r = normalizeRect(obj);
+    bx = r.x + r.w - 4 * invZoom;
+    by = r.y - 4 * invZoom;
+  }
+
+  const label = String(count);
+  const h = 18 * invZoom;
+  ctx.save();
+  ctx.font = `700 ${11 * invZoom}px ${FONT_FAMILY}`;
+  const w = Math.max(h, ctx.measureText(label).width + 10 * invZoom);
+  drawRoundedRect(ctx, bx - w / 2, by - h / 2, w, h, h / 2);
+  ctx.fillStyle = '#d97706';
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.5 * invZoom;
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, bx, by + 0.5 * invZoom);
+  ctx.restore();
+}
+
 function drawCursors(ctx, cursors, camera) {
   for (const user of cursors) {
     if (!user.has_cursor) continue;
@@ -337,7 +370,7 @@ function drawCursors(ctx, cursors, camera) {
   }
 }
 
-export function renderBoard(ctx, { width, height, camera, objects, selectedId, canEdit, editingId, cursors }) {
+export function renderBoard(ctx, { width, height, camera, objects, selectedId, canEdit, editingId, cursors, commentCounts }) {
   ctx.save();
   ctx.fillStyle = '#f8fafc';
   ctx.fillRect(0, 0, width, height);
@@ -380,6 +413,21 @@ export function renderBoard(ctx, { width, height, camera, objects, selectedId, c
   for (const obj of frames) drawObject(ctx, obj, editingId, drawOpts);
   for (const obj of connectors) drawObject(ctx, obj, editingId, drawOpts);
   for (const obj of foreground) drawObject(ctx, obj, editingId, drawOpts);
+
+  if (commentCounts && commentCounts.size > 0 && !skipText) {
+    for (const obj of frames) {
+      const c = commentCounts.get(obj.id);
+      if (c) drawCommentBadge(ctx, obj, c, camera.zoom);
+    }
+    for (const obj of connectors) {
+      const c = commentCounts.get(obj.id);
+      if (c) drawCommentBadge(ctx, obj, c, camera.zoom);
+    }
+    for (const obj of foreground) {
+      const c = commentCounts.get(obj.id);
+      if (c) drawCommentBadge(ctx, obj, c, camera.zoom);
+    }
+  }
 
   if (selectedId) {
     const selected = objects.find((o) => o.id === selectedId);

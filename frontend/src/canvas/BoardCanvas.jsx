@@ -12,6 +12,7 @@ import {
 import { countOutbox, enqueueMutation, loadSnapshot, saveSnapshot } from '../offline/outboxDb.js';
 import { computeMaxVersion, deltaSyncBoard, replayOutbox } from '../offline/syncEngine.js';
 import AiDrawer from '../ai/AiDrawer.jsx';
+import CommentsPanel from '../comments/CommentsPanel.jsx';
 import { FpsOverlay, seedBoardObjects } from '../perf/seedObjects.js';
 
 const TOOLS = [
@@ -61,6 +62,8 @@ export default function BoardCanvas({ boardId, token, role, onLeave }) {
   const [cursorStyle, setCursorStyle] = useState('default');
   const [spaceDown, setSpaceDown] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(() => role === 'commenter');
+  const [comments, setComments] = useState([]);
   const [seeding, setSeeding] = useState(false);
   const [showFps, setShowFps] = useState(true);
   const [cullStats, setCullStats] = useState({ drawn: 0, total: 0 });
@@ -82,6 +85,29 @@ export default function BoardCanvas({ boardId, token, role, onLeave }) {
   const syncingRef = useRef(false);
 
   const peerList = useMemo(() => Object.values(peers), [peers]);
+  const commentCounts = useMemo(() => {
+    const map = new Map();
+    for (const c of comments) {
+      if (c.object_id) {
+        map.set(c.object_id, (map.get(c.object_id) || 0) + 1);
+      }
+    }
+    return map;
+  }, [comments]);
+  const commentCountsRef = useRef(commentCounts);
+  commentCountsRef.current = commentCounts;
+  const selectedObject = useMemo(
+    () => (selectedId ? objects.find((o) => o.id === selectedId) || null : null),
+    [objects, selectedId]
+  );
+
+  const prependComment = useCallback((incoming) => {
+    if (!incoming || !incoming.id) return;
+    setComments((prev) => {
+      if (prev.some((c) => c.id === incoming.id)) return prev;
+      return [incoming, ...prev];
+    });
+  }, []);
 
   const upsertObjects = useCallback((incomingList, force = false) => {
     if (!Array.isArray(incomingList) || incomingList.length === 0) return;
@@ -190,6 +216,22 @@ export default function BoardCanvas({ boardId, token, role, onLeave }) {
           await runReconnectSync();
         }
         await runDeltaSync(true);
+        try {
+          const res = await fetch(`/api/boards/${encodeURIComponent(boardId)}/comments`, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Accept: 'application/json',
+            },
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (active && Array.isArray(data)) {
+              setComments(data);
+            }
+          }
+        } catch {
+          // ignore transient offline fetch
+        }
       }
     })();
     return () => {
@@ -240,6 +282,8 @@ export default function BoardCanvas({ boardId, token, role, onLeave }) {
           if (Array.isArray(msg.restored) && msg.restored.length > 0) {
             upsertObjects(msg.restored, true);
           }
+        } else if (msg.type === 'comment.created') {
+          prependComment(msg.comment);
         }
       },
       onPresenceSnapshot: (msg) => {
@@ -286,7 +330,7 @@ export default function BoardCanvas({ boardId, token, role, onLeave }) {
       socket.close();
       socketRef.current = null;
     };
-  }, [boardId, token, upsertObject, upsertObjects, removeObject, removeObjects, runDeltaSync, runReconnectSync]);
+  }, [boardId, token, upsertObject, upsertObjects, removeObject, removeObjects, runDeltaSync, runReconnectSync, prependComment]);
 
   // REST mutation helpers with IndexedDB offline outbox fallback
   const queueOfflineCreate = useCallback(
@@ -455,6 +499,7 @@ export default function BoardCanvas({ boardId, token, role, onLeave }) {
       canEdit,
       editingId: editingRef.current?.id || null,
       cursors: Object.values(peersRef.current),
+      commentCounts: commentCountsRef.current,
     });
     if (stats) {
       setCullStats((prev) => (prev.drawn === stats.drawn && prev.total === stats.total ? prev : stats));
@@ -463,7 +508,7 @@ export default function BoardCanvas({ boardId, token, role, onLeave }) {
 
   useEffect(() => {
     draw();
-  }, [objects, selectedId, camera, peers, editing, draw]);
+  }, [objects, selectedId, camera, peers, editing, commentCounts, draw]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -879,6 +924,22 @@ export default function BoardCanvas({ boardId, token, role, onLeave }) {
           <span title="Connected peers (in-memory)">{peerList.length + 1} online</span>
           <button
             type="button"
+            onClick={() => setCommentsOpen((v) => !v)}
+            style={{
+              padding: '0.26rem 0.55rem',
+              borderRadius: '6px',
+              border: commentsOpen ? '1px solid #d97706' : '1px solid #fcd34d',
+              background: commentsOpen ? '#d97706' : '#fffbeb',
+              color: commentsOpen ? '#ffffff' : '#92400e',
+              fontSize: '0.76rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Comments{comments.length > 0 ? ` (${comments.length})` : ''}
+          </button>
+          <button
+            type="button"
             onClick={() => setShowFps((v) => !v)}
             style={{
               padding: '0.22rem 0.45rem',
@@ -1020,6 +1081,18 @@ export default function BoardCanvas({ boardId, token, role, onLeave }) {
               if (res.deleted_ids?.length) removeObjects(res.deleted_ids);
               if (res.restored?.length) upsertObjects(res.restored, true);
             }}
+          />
+        )}
+
+        {commentsOpen && (
+          <CommentsPanel
+            boardId={boardId}
+            token={token}
+            comments={comments}
+            selectedObject={selectedObject}
+            onCommentCreated={prependComment}
+            onSelectObjectId={(id) => setSelectedId(id)}
+            onClose={() => setCommentsOpen(false)}
           />
         )}
       </div>

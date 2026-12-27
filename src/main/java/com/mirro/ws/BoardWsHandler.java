@@ -2,6 +2,7 @@ package com.mirro.ws;
 
 import com.mirro.security.BoardPrincipal;
 import com.mirro.ws.PresenceRegistry.PresenceEntry;
+import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -9,6 +10,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -24,13 +28,25 @@ public class BoardWsHandler extends TextWebSocketHandler {
 
     private static final Logger log = LoggerFactory.getLogger(BoardWsHandler.class);
 
+    private static final long REJECT_CLOSE_DELAY_MS = 100L;
+
     private final PresenceRegistry presenceRegistry;
     private final JsonMapper jsonMapper;
     private final ConcurrentHashMap<UUID, Set<WebSocketSession>> rooms = new ConcurrentHashMap<>();
+    private final ScheduledExecutorService closeScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "ws-policy-close");
+        t.setDaemon(true);
+        return t;
+    });
 
     public BoardWsHandler(PresenceRegistry presenceRegistry, JsonMapper jsonMapper) {
         this.presenceRegistry = presenceRegistry;
         this.jsonMapper = jsonMapper;
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        closeScheduler.shutdownNow();
     }
 
     @Override
@@ -41,7 +57,8 @@ public class BoardWsHandler extends TextWebSocketHandler {
 
         if (authError != null || principal == null || boardId == null) {
             String reason = authError != null ? authError : "Unauthorized";
-            session.close(CloseStatus.POLICY_VIOLATION.withReason(truncateReason(reason)));
+            log.warn("Rejecting WebSocket {} on board {} with 1008: {}", session.getId(), boardId, reason);
+            schedulePolicyViolationClose(session, reason);
             return;
         }
 
@@ -204,6 +221,21 @@ public class BoardWsHandler extends TextWebSocketHandler {
         map.put("y", entry.y());
         map.put("has_cursor", entry.hasCursor());
         return map;
+    }
+
+    private void schedulePolicyViolationClose(WebSocketSession session, String reason) {
+        CloseStatus status = CloseStatus.POLICY_VIOLATION.withReason(truncateReason(reason));
+        closeScheduler.schedule(() -> {
+            synchronized (session) {
+                try {
+                    if (session.isOpen()) {
+                        session.close(status);
+                    }
+                } catch (IOException ex) {
+                    log.debug("Failed to close rejected WS session {}: {}", session.getId(), ex.getMessage());
+                }
+            }
+        }, REJECT_CLOSE_DELAY_MS, TimeUnit.MILLISECONDS);
     }
 
     private static String truncateReason(String reason) {

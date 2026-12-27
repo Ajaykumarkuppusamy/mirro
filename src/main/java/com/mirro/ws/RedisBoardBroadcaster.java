@@ -1,6 +1,7 @@
 package com.mirro.ws;
 
 import com.mirro.service.BoardObjectService.BoardObjectResponse;
+import com.mirro.service.CommentService.CommentResponse;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -94,6 +95,14 @@ public class RedisBoardBroadcaster {
         event.put("ai_batch_id", aiBatchId.toString());
         event.put("restored", restored);
         event.put("deleted_ids", deletedIds.stream().map(UUID::toString).toList());
+        publish(boardId, event);
+    }
+
+    public void publishCommentCreated(UUID boardId, CommentResponse comment) {
+        Map<String, Object> event = new LinkedHashMap<>();
+        event.put("type", "comment.created");
+        event.put("board_id", boardId.toString());
+        event.put("comment", comment);
         publish(boardId, event);
     }
 
